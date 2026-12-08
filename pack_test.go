@@ -242,3 +242,48 @@ func TestTheImplementerPromptSaysTheContractTextWinsOverTheTasksWords(t *testing
 		t.Errorf("the prompt lacks %q right after the rule on AGENTS.md", want)
 	}
 }
+
+// The implementer proves its data tests before it stops (review-loop RL-T10, spec §9.4). The probe RL-T09 found
+// that the session reaches the sandbox's services and that the database's address is not in its environment, so
+// the prompt gives the command the integration check runs, with the addresses the check sets, and the command
+// that compiles the tests for when a service does not answer. It no longer says that no database is needed.
+func TestTheImplementerPromptSaysHowToProveTheDataTests(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("prompts", "implementer.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(b)
+	flat := strings.Join(strings.Fields(text), " ")
+	if strings.Contains(flat, "do not need a database") {
+		t.Error("the prompt still says that no database is needed")
+	}
+	script, err := os.ReadFile(filepath.Join("devcontainer", "checks", "go-integration.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The command is the check's: the same go test, and the addresses the check gives its tests by default.
+	run := "go test -race -count=1 -tags integration ./..."
+	for _, want := range []string{run, `YGG_DATABASE_URL="postgres://postgres@$host:$port/app?sslmode=disable"`,
+		`host="${YGG_DB_HOST:-postgres}" port="${YGG_DB_PORT:-5432}"`, `YGG_S3_ENDPOINT="${YGG_S3_ENDPOINT:-http://s3:8333}"`} {
+		if !strings.Contains(string(script), want) {
+			t.Fatalf("go-integration.sh no longer holds %q: the prompt's command must follow the check", want)
+		}
+	}
+	command := "YGG_DATABASE_URL='postgres://postgres@postgres:5432/app?sslmode=disable' YGG_S3_ENDPOINT='http://s3:8333' \\\n  " + run
+	if !strings.Contains(text, command) {
+		t.Errorf("the prompt lacks the command of the integration check, with its addresses:\n%s", command)
+	}
+	if !strings.Contains(text, "go vet -tags integration ./...") {
+		t.Error("the prompt lacks the command that compiles the tests behind the tag")
+	}
+	for _, want := range []string{
+		"A task about data comes with a test behind the tag: write it with the task.",
+		"Without them a test behind the tag skips itself, and a test that skipped proves nothing.",
+		"A service that does not answer (`lookup postgres`, `i/o timeout`, `connection refused`) is the sandbox's failure, not your task's: run the command again.",
+		"If it still does not answer, make `go vet -tags integration ./...` pass and say in your summary that the tests behind the tag were compiled and not run.",
+	} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("the prompt lacks %q", want)
+		}
+	}
+}

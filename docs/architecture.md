@@ -70,7 +70,11 @@ proposal `2026-10-17-realm-leaf-naming`).
   `prompts/implementer.md` name the runtime of spec §9.4 (`PORT`, `HOST`, `DATABASE_URL`, `DATA_DIR`, the `S3_*`
   names, the bucket `ygg-store`), the public address from `X-Forwarded-Host` and `X-Forwarded-Proto`, and the rule
   that photo bytes and zips of photos never pass through the API; `TestPromptNamesTheRuntime` guards both.
-- `prompts/implementer.md`: what the implementer of a task in this leaf is told.
+- `prompts/implementer.md`: what the implementer of a task in this leaf is told. It gives the command that runs
+  the tests behind the `integration` tag, with the addresses that `go-integration.sh` sets, because the session
+  reaches the sandbox's services and does not have the addresses in its environment (the probe RL-T09), and
+  the command that compiles them for when a service does not answer;
+  `TestTheImplementerPromptSaysHowToProveTheDataTests` keeps the command in step with the check.
 
 ## Routing
 

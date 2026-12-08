@@ -81,8 +81,21 @@ golangci-lint run
 sqlc diff
 ```
 
-You do not need a database for these. Tests that need one carry `//go:build integration`; the factory
-runs them in a sandbox that starts one. Write them when the task is about data.
+Tests that need a database or the store carry `//go:build integration` (`AGENTS.md`). A task about data comes
+with a test behind the tag: write it with the task. Your sandbox has the database and the store beside it, so
+run these tests too before you stop, as the factory's `integration` check will:
+
+```text
+go vet -tags integration ./...
+YGG_DATABASE_URL='postgres://postgres@postgres:5432/app?sslmode=disable' YGG_S3_ENDPOINT='http://s3:8333' \
+  go test -race -count=1 -tags integration ./...
+```
+
+Your session does not have the two addresses: give them on the command line, as above. Without them a test
+behind the tag skips itself, and a test that skipped proves nothing. A service that does not answer
+(`lookup postgres`, `i/o timeout`, `connection refused`) is the sandbox's failure, not your task's: run the
+command again. If it still does not answer, make `go vet -tags integration ./...` pass and say in your summary
+that the tests behind the tag were compiled and not run.
 
 ## What you must not do
 
