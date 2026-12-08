@@ -57,7 +57,9 @@ proposal `2026-10-17-realm-leaf-naming`).
   minimum patched versions of `config/deps-policy.json`, then the audits the policy names), `go-security.sh`
   (`govulncheck`, OSV), `go-authz.sh` (the two-tenant harness: every route with a path variable (each is a resource id) has a passing
   `TestCrossTenant<OperationId>`, read by `ygg-authz`, which the image builds from `devcontainer/checks/lib/authz`) and `go-integration.sh`
-  (tests that need Postgres). Rung 6 is the graph's reviewers; rung 7 is the grader's.
+  (tests that need Postgres and the store: it asks both before the tests and again after a failed run, and a
+  service that does not answer is the result's one failure, of the kind `service`, which Odin never gives to
+  the implementer). Rung 6 is the graph's reviewers; rung 7 is the grader's.
 - `templates/api/`: the leaf a new API starts from: a server with a health route, its contract, a
   store with migrations and `sqlc`, the rules of the leaf in its `AGENTS.md`, and `run.sh`, the leaf run
   contract (spec §9.4): in the leaf, with `PORT` set, it builds the server into a temporary folder with no

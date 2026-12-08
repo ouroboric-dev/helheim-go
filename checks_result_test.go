@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/ouroboric-dev/gungnir/schema"
 )
@@ -23,7 +24,7 @@ import (
 // The tools that only the image has (golangci-lint, sqlc, vacuum, oasdiff, govulncheck, osv-scanner) are
 // recorded stand-ins, made from the files beside each leaf under fake/ (see fakeTools).
 
-const gleipnirPin = "github.com/ouroboric-dev/gleipnir@v0.0.0-20261024195951-fdb5c70ce2de"
+const gleipnirPin = "github.com/ouroboric-dev/gleipnir@v0.0.0-20261208204715-293c0f776b34"
 
 var (
 	converterOnce sync.Once
@@ -162,19 +163,116 @@ func resultCases() []resultCase {
 		{check: "deps", script: "go-deps.sh", setup: func(t *testing.T, bin string) []string { copyDepsTool(t, bin); return nil }, failKind: "policy", failWant: "replace example.com/x"},
 		{check: "security", script: "go-security.sh", setup: noEnv, failKind: "scan", failWant: "GO-2025-3503"},
 		{check: "authz", script: "go-authz.sh", setup: func(t *testing.T, bin string) []string { copyAuthzTool(t, bin); return nil }, failKind: "policy", failWant: "TestCrossTenantGetPhoto"},
-		{check: "integration", script: "go-integration.sh", setup: func(t *testing.T, bin string) []string { return databaseOn(t) }, failKind: "test", failWant: "no table", failTest: "t.TestDB", passedTest: "t.TestDB"},
+		{check: "integration", script: "go-integration.sh", setup: func(t *testing.T, bin string) []string { env, _, _ := servicesOn(t); return env }, failKind: "test", failWant: "no table", failTest: "t.TestDB", passedTest: "t.TestDB"},
 	}
 }
 
-// databaseOn listens where go-integration.sh waits for Postgres and returns the environment that points it there.
-func databaseOn(t *testing.T) []string {
+// servicesOn listens where go-integration.sh asks for Postgres and for the store, and returns the environment that
+// points it there, with the two listeners: a test closes one to make that service stop answering.
+func servicesOn(t *testing.T) (env []string, db, store net.Listener) {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+	listen := func() net.Listener {
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { ln.Close() })
+		return ln
 	}
-	t.Cleanup(func() { ln.Close() })
-	return []string{"YGG_DB_HOST=127.0.0.1", "YGG_DB_PORT=" + strconv.Itoa(ln.Addr().(*net.TCPAddr).Port)}
+	db, store = listen(), listen()
+	return []string{"YGG_DB_HOST=127.0.0.1", "YGG_DB_PORT=" + portOf(db), "YGG_S3_ENDPOINT=http://" + store.Addr().String()}, db, store
+}
+
+func portOf(ln net.Listener) string { return strconv.Itoa(ln.Addr().(*net.TCPAddr).Port) }
+
+// oneServiceFailure reports whether r is the result of a check whose service did not answer (spec §9.5): it did not
+// pass and holds exactly one failure, of the kind service, that names the service and its address, and no test.
+func oneServiceFailure(r *schema.CheckResult, service, addr string) bool {
+	if r == nil || r.Passed || len(r.Failures) != 1 || len(r.PassedTests) != 0 {
+		return false
+	}
+	f := r.Failures[0]
+	return f.Kind == "service" && f.Test == "" && strings.HasPrefix(f.Message, service+" at "+addr+" did not answer")
+}
+
+// A service that does not answer before the tests is a failure of the kind service, the only one of the result,
+// and no test runs: the failure is the sandbox's, and Odin never gives it to the implementer (spec §9.5, B-268).
+func TestIntegrationSaysWhichServiceDidNotAnswerBeforeTheTests(t *testing.T) {
+	c := caseOf(t, "integration")
+	for _, service := range []string{"postgres", "s3"} {
+		t.Run(service, func(t *testing.T) {
+			dir, _ := checkLeaf(t, c.check, "fail") // its test would fail, were it run
+			bin := t.TempDir()
+			converterWrapper(t, bin)
+			env, db, store := servicesOn(t)
+			down := db
+			if service == "s3" {
+				down = store
+			}
+			addr := down.Addr().String()
+			down.Close()
+			code, out, r := typed(t, dir, bin, c.script, append(env, "YGG_DB_WAIT=1", "YGG_S3_WAIT=1")...)
+			if code == 0 || !oneServiceFailure(r, service, addr) {
+				t.Fatalf("exit %d, result %+v, want one failure of the kind service that names %s at %s\n%s", code, r, service, addr, out)
+			}
+			if !strings.Contains(r.Failures[0].Message, "before the tests") || strings.Contains(out, "no table") {
+				t.Errorf("the failure is %q; want it before the tests, and no test run\n%s", r.Failures[0].Message, out)
+			}
+			// Asked for no result, the script ends the same way and says the same in its log.
+			code2, out2 := script(t, dir, bin, c.script, append(env, "YGG_DB_WAIT=1", "YGG_S3_WAIT=1")...)
+			if code2 != code || !strings.Contains(out2, service+" at "+addr+" did not answer") {
+				t.Errorf("without YGG_CHECK_RESULT: exit %d, want %d and the service named\n%s", code2, code, out2)
+			}
+		})
+	}
+}
+
+// A service that answered before the tests and does not answer after a failed run: the result holds the one failure
+// of the kind service, and none of the tests' failures, which the log keeps for people. The leaf's test stops the
+// service itself, through the test that runs it here: it writes the file YGG_TEST_DOWN names, this test closes the
+// listener, and the leaf's test fails once the address refuses it.
+func TestIntegrationAsksItsServicesAgainAfterAFailedRun(t *testing.T) {
+	c := caseOf(t, "integration")
+	leafTest := "//go:build integration\n\npackage t\n\nimport (\n\t\"net\"\n\t\"os\"\n\t\"testing\"\n\t\"time\"\n)\n\n" +
+		"func TestDB(t *testing.T) {\n\tif err := os.WriteFile(os.Getenv(\"YGG_TEST_DOWN\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n" +
+		"\tfor i := 0; i < 200; i++ {\n\t\tc, err := net.DialTimeout(\"tcp\", os.Getenv(\"YGG_TEST_ADDR\"), time.Second)\n\t\tif err != nil {\n\t\t\tt.Fatal(\"no table\")\n\t\t}\n" +
+		"\t\tc.Close()\n\t\ttime.Sleep(50 * time.Millisecond)\n\t}\n\tt.Fatal(\"the service stayed up\")\n}\n"
+	for _, service := range []string{"postgres", "s3"} {
+		t.Run(service, func(t *testing.T) {
+			dir := leaf(t, map[string]string{"go.mod": goMod, "a.go": "package t\n", "a_it_test.go": leafTest})
+			bin := t.TempDir()
+			converterWrapper(t, bin)
+			env, db, store := servicesOn(t)
+			down := db
+			if service == "s3" {
+				down = store
+			}
+			addr := down.Addr().String()
+			flag := filepath.Join(t.TempDir(), "down")
+			stop := make(chan struct{})
+			defer close(stop)
+			go func() {
+				for {
+					select {
+					case <-stop:
+						return
+					case <-time.After(20 * time.Millisecond):
+					}
+					if _, err := os.Stat(flag); err == nil {
+						down.Close()
+						return
+					}
+				}
+			}()
+			code, out, r := typed(t, dir, bin, c.script, append(env, "YGG_TEST_DOWN="+flag, "YGG_TEST_ADDR="+addr, "YGG_SERVICE_RECHECK=1")...)
+			if code == 0 || !oneServiceFailure(r, service, addr) {
+				t.Fatalf("exit %d, result %+v, want one failure of the kind service that names %s at %s\n%s", code, r, service, addr, out)
+			}
+			if !strings.Contains(r.Failures[0].Message, "after a failed test run") || !strings.Contains(out, "no table") {
+				t.Errorf("the failure is %q; want it after a failed run, and the test's own failure in the log\n%s", r.Failures[0].Message, out)
+			}
+		})
+	}
 }
 
 // copyAuthzTool puts ygg-authz, built as the Containerfile builds it, into bin. The build is not optional here.
