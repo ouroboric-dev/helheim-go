@@ -24,7 +24,7 @@ import (
 // The tools that only the image has (golangci-lint, sqlc, vacuum, oasdiff, govulncheck, osv-scanner) are
 // recorded stand-ins, made from the files beside each leaf under fake/ (see fakeTools).
 
-const gleipnirPin = "github.com/ouroboric-dev/gleipnir@v0.0.0-20261024195951-fdb5c70ce2de"
+const gleipnirPin = "github.com/ouroboric-dev/gleipnir@v0.0.0-20261208204715-293c0f776b34"
 
 var (
 	converterOnce sync.Once
