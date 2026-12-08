@@ -314,7 +314,12 @@ func TestIntegrationWaitsForPostgresAndRunsTheTaggedTestsWithItsAddress(t *testi
 	port := ln.Addr().(*net.TCPAddr).Port
 	files := map[string]string{"go.mod": goMod, "a.go": "package t\n", "a_it_test.go": "//go:build integration\n\npackage t\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\n" +
 		"func TestURL(t *testing.T) {\n\tif os.Getenv(\"YGG_DATABASE_URL\") != \"postgres://postgres@127.0.0.1:" + strconv.Itoa(port) + "/app?sslmode=disable\" {\n\t\tt.Fatal(os.Getenv(\"YGG_DATABASE_URL\"))\n\t}\n}\n"}
-	env := []string{"YGG_DB_HOST=127.0.0.1", "YGG_DB_PORT=" + strconv.Itoa(port)}
+	store, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	env := []string{"YGG_DB_HOST=127.0.0.1", "YGG_DB_PORT=" + strconv.Itoa(port), "YGG_S3_ENDPOINT=http://" + store.Addr().String()}
 	if code, out := script(t, leaf(t, files), "", "go-integration.sh", env...); code != 0 {
 		t.Errorf("with a database: exit %d\n%s", code, out)
 	}
