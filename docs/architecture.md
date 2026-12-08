@@ -29,13 +29,15 @@ proposal `2026-10-17-realm-leaf-naming`).
   (`postgres` and `s3`, named and not run here) and the sandbox: a stack built from `devcontainer/`, and
   the hosts
   the checks reach (the Go proxy and checksum database, the vulnerability databases).
-- `devcontainer/Containerfile`: the stack layer: Go 1.26.10, `golangci-lint`, `sqlc`, `oasdiff`, `vacuum`,
+- `devcontainer/Containerfile`: the stack layer: Go 1.26.11, `golangci-lint`, `sqlc`, `oasdiff`, `vacuum`,
   `osv-scanner` and `govulncheck`, every download checked against a recorded SHA-256, and the ladder's
   scripts in `/opt/ygg/checks`, read-only for the agent. `ygg sandbox build --realm helheim-go` builds it.
-  Go 1.26.10 fixes GO-2026-6809 (`crypto/x509`), which the API template reaches through `ListenAndServe`:
-  on 1.26.9 govulncheck exits 3. The founder approved the image, pushed 2026-10-21, on 2026-10-23 as a security
-  exception to RR-13's rule that images are at least two weeks old. Every golang image in the repo carries the
-  same digest.
+  Go 1.26.11 fixes GO-2026-6859 (`net/http`), which an API that serves or calls HTTP reaches: on 1.26.10
+  govulncheck exits 3, and on 2026-12-08 a run gave up its first API task and blocked the eleven that depend on it.
+  The image was pushed 2026-11-24 and pinned 2026-12-08, the day RR-13's two weeks end. Before it, Go 1.26.10
+  fixed GO-2026-6809 (`crypto/x509`): the founder approved that image, pushed 2026-10-21, on 2026-10-23 as a
+  security exception to RR-13's rule that images are at least two weeks old. Every golang image in the repo
+  carries the same digest.
 - `templates/api/release.sh`: builds a static binary and `OUT/run.sh`, which starts it with no Go. It is used at
   export.
 - `devcontainer/checks/protected-common`: the files that configure the checks of every product, one git
