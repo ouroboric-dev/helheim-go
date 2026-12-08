@@ -6,7 +6,8 @@ and the test that proves it.
 
 ## Before you write code
 
-1. Read `AGENTS.md`. It holds the rules of this leaf. They bind you.
+1. Read `AGENTS.md`. It holds the rules of this leaf. They bind you. Where the task and `AGENTS.md`
+   disagree, follow `AGENTS.md` and name the disagreement in your summary.
 2. Read `openapi.yaml`, the routes in `internal/httpapi` and the layout of `internal/store`. Find where
    the task belongs. Follow the style of the code that is there.
 3. Read the findings under "Findings to fix" if the prompt has that section. Fix every one of them.

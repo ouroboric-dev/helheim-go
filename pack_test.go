@@ -213,3 +213,16 @@ func TestTheRealmHoldsNoGraph(t *testing.T) {
 		t.Errorf("graph = %q; this realm holds no graph", p.Graph)
 	}
 }
+
+// A task that disagrees with the leaf's rules (given-up-tasks GU-T04a, spec §9.4): the rules win, and the
+// implementer names the disagreement in its answer, so a reviewer and the operator can see it.
+func TestTheImplementerPromptSaysTheLeafsRulesWinOverTheTask(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("prompts", "implementer.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	flat := strings.Join(strings.Fields(string(b)), " ")
+	if want := "Where the task and `AGENTS.md` disagree, follow `AGENTS.md` and name the disagreement in your summary."; !strings.Contains(flat, want) {
+		t.Errorf("the prompt lacks %q", want)
+	}
+}
