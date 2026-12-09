@@ -201,6 +201,22 @@ func TestTheTemplatesContractIsNamedSoRoutingFindsIt(t *testing.T) {
 	}
 }
 
+// The pack names the contract the leaf owns, the file that a web leaf consuming it copies and that the web leaf's
+// contract check compares its copy with (change contract-input). The acceptance run reads the same file.
+func TestThePackNamesTheContractTheLeafOwns(t *testing.T) {
+	p, err := schema.LoadPack(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Leaf.Contract != "openapi.yaml" || p.Leaf.ContractCopy != nil {
+		t.Errorf("leaf.contract = %q, leaf.contract_copy = %+v; want openapi.yaml, and no copy: the API owns its contract", p.Leaf.Contract, p.Leaf.ContractCopy)
+	}
+	script, err := os.ReadFile("devcontainer/checks/go-contract.sh")
+	if err != nil || !strings.Contains(string(script), "openapi.yaml") {
+		t.Errorf("go-contract.sh does not check the file the pack names: %v", err)
+	}
+}
+
 func TestTheRealmHoldsNoGraph(t *testing.T) {
 	if _, err := os.Stat("graph.yaml"); !os.IsNotExist(err) {
 		t.Errorf("graph.yaml: stat = %v; a run takes its graph from the graph pack it names, not from this realm", err)
