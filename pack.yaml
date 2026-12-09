@@ -21,6 +21,9 @@ leaf:
   first_commit: [LICENSE]
   implementer: prompts/implementer.md
   checks: [static, unit, tdd, contract, deps, security, authz, integration]
+  # The contract the leaf owns: a web leaf that consumes it keeps a copy, which its contract check compares with this
+  # file as the project records it (change contract-input).
+  contract: openapi.yaml
 needs: [postgres, s3]
 sandbox:
   build: devcontainer
