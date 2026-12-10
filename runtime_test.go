@@ -66,3 +66,20 @@ func TestPromptNamesTheRelease(t *testing.T) {
 		}
 	}
 }
+
+// TestPromptNamesThePathRule: the implementer prompt and the template's AGENTS.md say that every route is served at
+// the path its contract names, under /api, which the web leaf forwards unchanged (change 2026-12-10-api-seam).
+func TestPromptNamesThePathRule(t *testing.T) {
+	for _, file := range []string{"prompts/implementer.md", "templates/api/AGENTS.md"} {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		flat := strings.Join(strings.Fields(string(raw)), " ")
+		for _, want := range []string{"Every path of `openapi.yaml` starts with `/api/`", "with the path unchanged", "GET /api/healthz"} {
+			if !strings.Contains(flat, want) {
+				t.Errorf("%s does not say %q", file, want)
+			}
+		}
+	}
+}

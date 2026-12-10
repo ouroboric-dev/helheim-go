@@ -18,8 +18,8 @@ This file only adds rules for this leaf. Read `docs/` for the design; this file 
   `S3_ENDPOINT`, `S3_REGION` (`us-east-1`), `S3_BUCKET` (`ygg-store`), `S3_ACCESS_KEY_ID` and
   `S3_SECRET_ACCESS_KEY`. It needs no other variable to start, and reads nothing else from the
   environment that `docs/` does not name. It writes files only under `DATA_DIR`.
-- **Public addresses.** The web leaf forwards `/api/...` to the API with `X-Forwarded-Host` and
-  `X-Forwarded-Proto`. The API builds every public address (a presigned URL, a client link) from them,
+- **Public addresses.** The web leaf forwards `/api/...` to the API, with the path unchanged, with
+  `X-Forwarded-Host` and `X-Forwarded-Proto`. The API builds every public address (a presigned URL, a client link) from them,
   as `<X-Forwarded-Proto>://<X-Forwarded-Host>`, never from `S3_ENDPOINT`'s host. Storage URLs are
   path-style, `/<S3_BUCKET>/<key>`, signed for that address.
 - Use two S3 clients. The server-side client (CreateBucket, versioning, HeadObject, DeleteObject) uses
@@ -43,6 +43,9 @@ This file only adds rules for this leaf. Read `docs/` for the design; this file 
 - **The contract and the code change together.** A route is added in `internal/httpapi` and described in
   `openapi.yaml` in the same commit. A change that breaks consumers (a removed route or field, a new
   required field) is a contract change: say so in the commit message.
+- **A route is served at its contract path.** Every path of `openapi.yaml` starts with `/api/`, and
+  `internal/httpapi` registers each route at that very path (`GET /api/healthz`). The web leaf forwards
+  `/api/...` to the API with the path unchanged, so a route outside `/api` is one no browser reaches.
 - **Data goes through sqlc.** A query is SQL in `db/queries`, a schema change is a new file in
   `internal/store/migrations` (never an edit of one that exists), and `sqlc generate` writes
   `internal/store`. The factory refuses a change whose generated code is out of date (`sqlc diff`).

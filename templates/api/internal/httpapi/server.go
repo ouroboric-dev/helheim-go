@@ -18,10 +18,10 @@ type Deps struct {
 }
 
 // New returns the handler of every route. A route is added here and described in openapi.yaml, in the
-// same change.
+// same change, at the same path: every path starts with /api/, which the web leaf forwards unchanged.
 func New(d Deps) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/healthz", only(http.MethodGet, healthz(d)))
+	mux.HandleFunc("/api/healthz", only(http.MethodGet, healthz(d)))
 	mux.HandleFunc("/", notFound)
 	return mux
 }

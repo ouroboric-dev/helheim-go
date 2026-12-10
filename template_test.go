@@ -220,3 +220,29 @@ func TestRunScriptFailsWithoutPort(t *testing.T) {
 		t.Fatalf("run.sh did not stop with PORT unset\n%s", out)
 	}
 }
+
+// The template's contract names every path as the API serves it and the browser asks for it, under /api (change
+// 2026-12-10-api-seam): the web leaf forwards /api/... to the API with the path unchanged.
+func TestTheTemplatesContractNamesEveryPathUnderTheAPIPrefix(t *testing.T) {
+	b, err := os.ReadFile("templates/api/openapi.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	inPaths, n := false, 0
+	for _, line := range strings.Split(string(b), "\n") {
+		switch {
+		case line == "paths:":
+			inPaths = true
+		case inPaths && line != "" && !strings.HasPrefix(line, " "):
+			inPaths = false
+		case inPaths && strings.HasPrefix(line, "  /"):
+			n++
+			if !strings.HasPrefix(line, "  /api/") {
+				t.Errorf("the contract's path %s is not under /api/", strings.TrimSpace(line))
+			}
+		}
+	}
+	if n == 0 {
+		t.Error("the template's contract has no path")
+	}
+}
