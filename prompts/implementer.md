@@ -23,6 +23,10 @@ and the test that proves it.
 - **The contract moves with the code.** A route or a field you add or change is described in
   `openapi.yaml` in the same change. If a change removes something a consumer may use, say so in your
   summary.
+- **A route is served at its contract path.** Every path of `openapi.yaml` starts with `/api/`, and the
+  server registers each route at that very path (`GET /api/healthz`). The web leaf forwards `/api/...` to
+  the API with the path unchanged, so a route outside `/api` is one no browser reaches. The acceptance run
+  calls every operation of the contract through the web leaf and fails one that reaches no route.
 - **Data goes through sqlc.** Write the SQL in `db/queries`, a migration in `internal/store/migrations`
   as a new file, and run `sqlc generate`. Do not edit generated files.
 - **Treat every input as hostile.** Check what comes in: sizes, types, ranges, ids, content types. Answer
