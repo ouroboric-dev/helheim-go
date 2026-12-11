@@ -124,10 +124,10 @@ func TestTheLintConfigIsBakedWithTheScripts(t *testing.T) {
 	}
 }
 
-// GO-2026-6859 (net/http) is reached from an API that serves or calls HTTP, so from every API task, and is fixed in
-// Go 1.26.11; on 1.26.10 govulncheck exits 3 and every API task gives up (as on 1.26.9, with GO-2026-6809 of
-// crypto/x509). One golang image, everywhere.
-const goImage = "docker.io/library/golang:1.26.11-bookworm@sha256:ea47ee45f1284d60f9cc09cb2c3bb4f508c256b640bd8bb30342ff13d1adcb52"
+// GO-2026-7052 (net/http/httputil) is reached from the API template's authorisation harness, so from every API task,
+// and is fixed in Go 1.26.12; on 1.26.11 govulncheck exits 3 and every API task gives up (as on 1.26.10 with
+// GO-2026-6859 of net/http, and on 1.26.9 with GO-2026-6809 of crypto/x509). One golang image, everywhere.
+const goImage = "docker.io/library/golang:1.26.12-bookworm@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff"
 
 func TestEveryGolangImageIsTheOnePinnedFixedRelease(t *testing.T) {
 	ref := regexp.MustCompile(`docker\.io/library/golang:[^\s",]+`)
