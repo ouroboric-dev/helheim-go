@@ -64,6 +64,13 @@ proposal `2026-10-17-realm-leaf-naming`).
   (tests that need Postgres and the store: it asks both before the tests and again after a failed run, and a
   service that does not answer is the result's one failure, of the kind `service`, which Odin never gives to
   the implementer). Rung 6 is the graph's reviewers; rung 7 is the grader's.
+- A binding contract (change 2026-12-12-binding-contract-and-scenarios): in a run whose graph writes the API's whole
+  contract before any code, Odin gives every check `YGG_CONTRACT_SHA256`, the contract's SHA-256 as 64 lowercase hex
+  digits, and `YGG_OPERATIONS`, the operations built so far (the done tasks' and the current task's) by
+  `operationId`, separated by commas or spaces. With the hash, `go-static.sh` fails an `openapi.yaml` of other
+  bytes, a missing one or one that is not a regular file with a `policy` failure, before `gofmt`. With the list,
+  `go-authz.sh` asks for a cross-tenant test only for the built operations, lists the others as `later`, and fails
+  an id the contract lacks. Without either variable (or with an empty one), both rungs are as they were.
 - `templates/api/`: the leaf a new API starts from: a server with a health route, its contract, a
   store with migrations and `sqlc`, the rules of the leaf in its `AGENTS.md`, and `run.sh`, the leaf run
   contract (spec §9.4): in the leaf, with `PORT` set, it builds the server into a temporary folder with no
@@ -77,7 +84,8 @@ proposal `2026-10-17-realm-leaf-naming`).
 - `prompts/implementer.md`: what the implementer of a task in this leaf is told. It gives the command that runs
   the tests behind the `integration` tag, with the addresses that `go-integration.sh` sets, because the session
   reaches the sandbox's services and does not have the addresses in its environment (the probe RL-T09), and
-  the command that compiles them for when a service does not answer;
+  the command that compiles them for when a service does not answer. Its paragraph on a binding contract is the
+  web realm's word for word: never change the contract, and answer `blocked` with what is wrong;
   `TestTheImplementerPromptSaysHowToProveTheDataTests` keeps the command in step with the check.
 
 ## Routing

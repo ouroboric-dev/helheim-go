@@ -2,14 +2,18 @@
 // (spec §9.5 rung 4, v0-T260). The image builds it from this folder, with the hash of its one dependency in
 // go.sum, into /usr/local/bin where the agent cannot write.
 //
-//	ygg-authz plan  -spec openapi.yaml [-registry authz.json]
+//	ygg-authz plan  -spec openapi.yaml [-registry authz.json] [-operations ids]
 //	    lists every operation whose path has a variable and the test it needs
-//	ygg-authz check -spec openapi.yaml [-registry authz.json] -tests go-test.json
+//	ygg-authz check -spec openapi.yaml [-registry authz.json] [-operations ids] -tests go-test.json
 //	    fails unless each of them has a passing TestCrossTenant<OperationId> in which user B got 403 or 404 and
 //	    user A got the resource. The answers are lines "YGG-AUTHZ {json}" that authztest.Check printed, which
 //	    go test -json carries in the output of the test
 //
 // A route takes a resource id when its path has a variable: every path variable is a resource id, whatever its name.
+//
+// -operations, in a run with a binding contract (change 2026-12-12-binding-contract-and-scenarios), is the list of the
+// operations built so far, by operationId, separated by commas or spaces: only those need a test, the others are listed
+// as "later", and an id the contract lacks is a problem. Without it, or with an empty one, every operation counts.
 package main
 
 import (
@@ -23,6 +27,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"unicode"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -48,13 +53,21 @@ func main() {
 	spec := fs.String("spec", "openapi.yaml", "the OpenAPI document")
 	reg := fs.String("registry", "", "the registry of public routes")
 	tests := fs.String("tests", "", "the output of go test -json")
+	built := fs.String("operations", "", "the operations built so far, by operationId; empty for all")
 	_ = fs.Parse(os.Args[2:])
 	var more []string // output of failed tests, shown after the problems and not counted
 	ops, public, problems := plan(*spec, *reg)
+	var later []operation
+	if ids := strings.FieldsFunc(*built, func(r rune) bool { return r == ',' || unicode.IsSpace(r) }); len(ids) > 0 && len(problems) == 0 {
+		ops, later, problems = onlyBuilt(*spec, ops, ids)
+	}
 	switch os.Args[1] {
 	case "plan":
 		for _, o := range ops {
 			fmt.Printf("require %s %s %s %s\n", o.ID, o.Method, o.Path, o.Test)
+		}
+		for _, o := range later {
+			fmt.Printf("later %s %s %s: not built yet\n", o.ID, o.Method, o.Path)
 		}
 		for _, id := range sortedKeys(public) {
 			fmt.Printf("public %s: %s\n", id, public[id])
@@ -154,6 +167,59 @@ func plan(specPath, regPath string) (ops []operation, public map[string]string, 
 	sort.Strings(problems)
 	sort.Slice(required, func(i, j int) bool { return required[i].ID < required[j].ID })
 	return required, public, problems
+}
+
+// onlyBuilt keeps the operations that were built, and returns the others as later. An id that is no operation of the
+// contract is a problem: the run and the contract disagree.
+func onlyBuilt(specPath string, ops []operation, ids []string) (keep, later []operation, problems []string) {
+	all, err := operationIDs(specPath)
+	if err != nil {
+		return nil, nil, []string{"authz: " + specPath + " can't be read: " + err.Error()}
+	}
+	for _, id := range ids {
+		if !all[id] {
+			problems = append(problems, fmt.Sprintf("authz: the run built %s, which is no operation of %s", id, specPath))
+		}
+	}
+	for _, o := range ops {
+		if slices.Contains(ids, o.ID) {
+			keep = append(keep, o)
+		} else {
+			later = append(later, o)
+		}
+	}
+	sort.Strings(problems)
+	return keep, later, problems
+}
+
+// operationIDs returns every operationId of the contract, whether its path has a variable or not.
+func operationIDs(specPath string) (map[string]bool, error) {
+	raw, err := os.ReadFile(specPath)
+	if err != nil {
+		return nil, err
+	}
+	var doc struct {
+		Paths map[string]map[string]yaml.Node `yaml:"paths"`
+	}
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
+		return nil, err
+	}
+	ids := map[string]bool{}
+	for _, item := range doc.Paths {
+		for _, m := range methods {
+			n, ok := item[m]
+			if !ok {
+				continue
+			}
+			var op struct {
+				ID string `yaml:"operationId"`
+			}
+			if n.Decode(&op) == nil && op.ID != "" {
+				ids[op.ID] = true
+			}
+		}
+	}
+	return ids, nil
 }
 
 func readRegistry(path string, all map[string]bool, problems []string) (map[string]string, []string) {

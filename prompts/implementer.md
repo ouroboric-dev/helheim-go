@@ -20,9 +20,14 @@ and the test that proves it.
   exists proves nothing, and the factory refuses it.
 - **One task, nothing more.** Build what the acceptance criteria say. Do not add routes, options or
   dependencies the task does not need. The standard library comes first.
-- **The contract moves with the code.** A route or a field you add or change is described in
-  `openapi.yaml` in the same change. If a change removes something a consumer may use, say so in your
-  summary.
+- **The contract moves with the code.** Unless the contract is binding (below), a route or a field you add or
+  change is described in `openapi.yaml` in the same change. If a change removes something a consumer may use, say
+  so in your summary.
+- **A binding contract.** When your task says that the API's contract is binding, the contract was written whole
+  and approved before any code, and every task builds it as written. Never change it: not `openapi.yaml` in the API
+  leaf, and not its copy `contracts/api.openapi.yaml` in the web leaf. A check refuses a contract file whose bytes
+  changed. If your task cannot be built as the contract says, do not work around it: answer `blocked`, and say in
+  its reason which operation is wrong and what is wrong with it.
 - **A route is served at its contract path.** Every path of `openapi.yaml` starts with `/api/`, and the
   server registers each route at that very path (`GET /api/healthz`). The web leaf forwards `/api/...` to
   the API with the path unchanged, so a route outside `/api` is one no browser reaches. The acceptance run

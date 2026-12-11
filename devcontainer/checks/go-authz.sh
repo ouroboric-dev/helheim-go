@@ -4,6 +4,9 @@
 # for user A's resource and gets 403 or 404 while user A gets it (internal/authztest.Check prints both answers). The
 # only exceptions are the routes authz.json names as public, each with a reason, and they are listed here. The
 # reader of the contract is ygg-authz, which the image builds into /usr/local/bin. Run in the leaf's top folder.
+# In a run with a binding contract (change 2026-12-12-binding-contract-and-scenarios), the whole contract is in
+# openapi.yaml from the first task, and Odin gives the operations built so far (the done tasks' and this task's) in
+# YGG_OPERATIONS, by operationId: only those need their test. With no list, every route counts.
 set -euo pipefail
 # The tools are found in the image's root-owned folders only, never in one the agent can write (/go/bin).
 export PATH="${YGG_CHECKS_PATH:-/usr/local/go/bin:/usr/local/bin:/usr/bin:/bin}"
@@ -29,6 +32,7 @@ if [ ! -f openapi.yaml ]; then
 fi
 args=(-spec openapi.yaml)
 [ ! -f authz.json ] || args+=(-registry authz.json)
+[ -z "${YGG_OPERATIONS:-}" ] || args+=(-operations "$YGG_OPERATIONS")
 echo "== routes with a resource id"
 plan="$(ygg-authz plan "${args[@]}")" || {
   authz_problems "$plan"
@@ -36,7 +40,10 @@ plan="$(ygg-authz plan "${args[@]}")" || {
   exit 1
 }
 echo "$plan"
-grep -q '^require ' <<<"$plan" || { echo "authz: no route takes a resource id"; exit 0; }
+if ! grep -q '^require ' <<<"$plan"; then
+  if [ -n "${YGG_OPERATIONS:-}" ]; then echo "authz: no route of the built operations takes a resource id"; else echo "authz: no route takes a resource id"; fi
+  exit 0
+fi
 # The module cache is kept between runs and the agent can write it (see go-security.sh).
 { go mod download && go mod verify; } >/dev/null 2>&1 || {
   ygg_stage none policy "the module cache does not match go.sum, a dependency in it was changed"
