@@ -1,0 +1,19 @@
+# The product's image, built from this folder alone: `docker build -f Containerfile .` in the leaf.
+# It runs release.sh (a static binary, migrations embedded) and puts the binary on distroless.
+
+# The Go image of .devcontainer/devcontainer.json (a test keeps the two equal).
+FROM docker.io/library/golang:1.26.12-bookworm@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff AS build
+WORKDIR /src
+# The modules first, so a code change does not download them again.
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN OUT=/out ./release.sh && mkdir /out/data
+
+FROM gcr.io/distroless/static-debian12:nonroot@sha256:52dcfbabb7457ea47c82f6e13af8c8a4a1d9f7b0145142b3ecab20f2b888411d
+COPY --from=build /out/api /api
+# DATA_DIR; a new volume mounted here takes this owner (the nonroot user, 65532).
+COPY --from=build --chown=65532:65532 /out/data /data
+ENV PORT=8080 DATA_DIR=/data
+EXPOSE 8080
+ENTRYPOINT ["/api"]

@@ -1,0 +1,9 @@
+.git
+.github
+.devcontainer
+node_modules
+bin
+coverage.out
+*.test
+Containerfile
+.dockerignore

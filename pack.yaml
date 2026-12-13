@@ -24,7 +24,35 @@ leaf:
   # The contract the leaf owns: a web leaf that consumes it keeps a copy, which its contract check compares with this
   # file as the project records it (change contract-input).
   contract: openapi.yaml
+  # What `make lint` and `make test` run in the leaf, in its dev container image: the gofmt and vet steps of the
+  # template's ci.yml, and its test step (a test compares them). golangci-lint, the integration step and
+  # govulncheck stay with CI: they download a binary, need a Postgres or need the network.
+  make:
+    lint: 'test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; } && go vet ./... && go vet -tags integration ./...'
+    test: go test -race ./...
 needs: [postgres, s3]
+# The settings of the leaf's runtime, which the product's compose file and Containerfile carry (change
+# product-starter-files). The template's code reads DATABASE_URL, PORT and HOST; the others are read by the code a
+# product adds (a test names which).
+settings:
+  PORT:
+    value: "8080"
+  DATABASE_URL:
+    need: postgres
+    format: postgres://postgres@{host}:{port}/app?sslmode=disable
+  DATA_DIR:
+    value: /data
+  S3_ENDPOINT:
+    need: s3
+    format: http://{host}:{port}
+  S3_REGION:
+    value: us-east-1
+  S3_BUCKET:
+    value: ygg-store
+  S3_ACCESS_KEY_ID:
+    secret: true
+  S3_SECRET_ACCESS_KEY:
+    secret: true
 sandbox:
   build: devcontainer
   egress: [proxy.golang.org, sum.golang.org, vuln.go.dev, api.osv.dev]
