@@ -2,7 +2,7 @@ module github.com/ouroboric-dev/helheim-go
 
 go 1.26
 
-require github.com/ouroboric-dev/gungnir v0.0.0-20261209220139-79d281704129
+require github.com/ouroboric-dev/gungnir v0.0.0-20261213020247-7cd19f2f67e2
 
 require (
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect

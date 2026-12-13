@@ -22,6 +22,14 @@ ladder's scripts, an implementer prompt and the needs of an API (a database and 
 provides). A run loads it by name from the realm
 store and builds its leaves in it. See [the architecture](docs/architecture.md).
 
+## The product's image and settings
+
+The template ships a `Containerfile` and a `.dockerignore`: build from the leaf's folder, and it runs `release.sh`
+in the dev container's Go image and puts the binary on a distroless nonroot image, both pinned by digest.
+`pack.yaml` lists the leaf's runtime `settings` (a fixed value, a value wired from a service the realm needs, or a
+generated secret) and `leaf.make`, the commands `make lint` and `make test` run, which equal the `ci.yml` steps that
+run in the plain dev image.
+
 ## Docs
 
 - Architecture: [docs/architecture.md](docs/architecture.md)
