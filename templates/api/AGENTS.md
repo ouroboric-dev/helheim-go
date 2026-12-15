@@ -8,7 +8,7 @@ This file only adds rules for this leaf. Read `docs/` for the design; this file 
 
 ## Work here
 
-- Build, test, lint: `go build ./...`, `go test -race ./...`, `go vet ./...`, `golangci-lint run`.
+- Build, test, lint: `go build ./...`, `go test -race ./...`, `go vet ./...`, `golangci-lint run`. Run one test alone with `go test -run '^TestName$' ./pkg/` (OU-WI-10); the full `-race` run is what CI and the factory judge.
 - `go.mod` says `module api`. Imports are `api/internal/...`.
 - Standard library first: `net/http` with the Go 1.22 pattern mux. A new dependency needs a reason in
   the commit message that the standard library cannot give. A dependency is a tagged release: no pseudo-version, no `replace`.
