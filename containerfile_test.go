@@ -129,8 +129,15 @@ func TestTheLintConfigIsBakedWithTheScripts(t *testing.T) {
 // GO-2026-6859 of net/http, and on 1.26.9 with GO-2026-6809 of crypto/x509). One golang image, everywhere.
 const goImage = "docker.io/library/golang:1.26.12-bookworm@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff"
 
+// hostless is the image reference after its registry host: library/golang:<tag>@sha256:<digest>.
+func hostless(ref string) string {
+	return ref[strings.Index(ref, "library/"):]
+}
+
 func TestEveryGolangImageIsTheOnePinnedFixedRelease(t *testing.T) {
-	ref := regexp.MustCompile(`docker\.io/library/golang:[^\s",]+`)
+	// The host is not part of the pin: Docker Hub and the AWS public registry (OU-WI-05) serve the same image at the
+	// same digest, and a CI job's image comes from the second. The test compares the release and the digest.
+	ref := regexp.MustCompile(`(?:docker\.io|public\.ecr\.aws/docker)/library/golang:[^\s",]+`)
 	files := []string{
 		filepath.Join("devcontainer", "Containerfile"),
 		filepath.Join(".github", "workflows", "ci.yml"),
@@ -148,7 +155,7 @@ func TestEveryGolangImageIsTheOnePinnedFixedRelease(t *testing.T) {
 			t.Errorf("%s names no golang image", f)
 		}
 		for _, got := range found {
-			if got != goImage {
+			if hostless(got) != hostless(goImage) {
 				t.Errorf("%s pins %s; want %s", f, got, goImage)
 			}
 		}
