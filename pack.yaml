@@ -5,7 +5,7 @@
 # (deps) and the two-tenant authorisation harness (authz) beside the security rung; the
 # reviewers (rung 6) are the graph's, and rung 7 is the grader's.
 name: helheim-go
-version: 0.1.0
+version: 0.2.0
 checks:
   static: [/opt/ygg/checks/go-static.sh]
   unit: [/opt/ygg/checks/go-unit.sh]
