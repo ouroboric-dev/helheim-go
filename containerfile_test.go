@@ -131,7 +131,10 @@ const goImage = "docker.io/library/golang:1.26.12-bookworm@sha256:3b99e9aac875be
 
 // hostless is the image reference after its registry host: library/golang:<tag>@sha256:<digest>.
 func hostless(ref string) string {
-	return ref[strings.Index(ref, "library/"):]
+	if i := strings.Index(ref, "library/"); i >= 0 {
+		return ref[i:]
+	}
+	return ref
 }
 
 func TestEveryGolangImageIsTheOnePinnedFixedRelease(t *testing.T) {
