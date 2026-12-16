@@ -55,19 +55,21 @@ func TestTemplateCI(t *testing.T) {
 
 	// the job runs in the image of the stack stage
 	stack := first(t, cf, `(?m)^FROM (\S+) AS stack\s*$`, "the stack stage of devcontainer/Containerfile")[1]
-	if got := first(t, wf, `(?m)^    container:\n      image: (?:>-\n        )?(\S+)\s*$`, "the job container")[1]; hostless(got) != hostless(stack) {
+	job := first(t, wf, `(?m)^    container:\n      image: (?:>-\n        )?(\S+)\s*$`, "the job container")[1]
+	if hostless(job) != hostless(stack) {
 		// OU-WI-05: the job's image comes from the AWS public registry, the stack's from Docker Hub; the same image, so the host is not compared.
-		t.Errorf("container image = %s, want the stack's %s (the host aside)", got, stack)
+		t.Errorf("container image = %s, want the stack's %s (the host aside)", job, stack)
+	}
+	if !strings.HasPrefix(job, "public.ecr.aws/docker/library/") {
+		t.Errorf("container image = %s, want the AWS public registry copy (OU-WI-05)", job)
 	}
 
 	// Postgres 18, the image of the runtime realm (T27 checks it against niflheim-local), with its env, and the job waits for it
 	svc := first(t, wf, `(?m)^    services:\n((?:      .*\n)+)`, "the services")[1]
-	if got := first(t, svc, `(?m)^      postgres:\n        image: (?:>-\n          )?(\S+)\s*$`, "the postgres service")[1]; !regexp.MustCompile(`^(?:docker\.io|public\.ecr\.aws/docker)/library/postgres:18\.\d+-\S+@sha256:[0-9a-f]{64}$`).MatchString(got) {
-		t.Errorf("postgres image = %s, want a Postgres 18 image by digest", got)
-	}
-	// OU-WI-05: a service image comes from the AWS public registry, which has no anonymous pull limit.
-	if got := first(t, svc, `(?m)^      postgres:\n        image: (?:>-\n          )?(\S+)\s*$`, "the postgres service")[1]; !strings.HasPrefix(got, "public.ecr.aws/docker/library/") {
-		t.Errorf("postgres image = %s, want the AWS public registry copy (OU-WI-05)", got)
+	pg := first(t, svc, `(?m)^      postgres:\n        image: (?:>-\n          )?(\S+)\s*$`, "the postgres service")[1]
+	if !regexp.MustCompile(`^public\.ecr\.aws/docker/library/postgres:18\.\d+-\S+@sha256:[0-9a-f]{64}$`).MatchString(pg) {
+		// OU-WI-05: a service image comes from the AWS public registry, which has no anonymous pull limit.
+		t.Errorf("postgres image = %s, want a Postgres 18 image by digest from public.ecr.aws/docker/library (OU-WI-05)", pg)
 	}
 	for _, want := range []string{"POSTGRES_DB: app", "POSTGRES_HOST_AUTH_METHOD: trust", "pg_isready"} {
 		if !strings.Contains(svc, want) {

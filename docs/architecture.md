@@ -125,7 +125,8 @@ the devcontainer, without `go.work`, and runs `gofmt`, `go vet`, `go test -race`
 module proxy cannot be reached. The pr-bot cannot change the workflow; the founder pushes changes to it.
 
 The API template carries its own CI, `templates/api/.github/workflows/ci.yml`, so a product has a check from
-its first commit. It has one job, `test`, in the same Go image, with Niflheim's Postgres 18 image beside it; both images come from the AWS public registry (`public.ecr.aws/docker/library`, OU-WI-05), at the Docker Hub digests. It runs
+its first commit. It has one job, `test`, in the same Go image, with Niflheim's Postgres 18 image beside it; both come from the AWS public registry
+(`public.ecr.aws/docker/library`, OU-WI-05) at the Docker Hub digests. It runs
 `gofmt`, `go vet`, `golangci-lint` v2.14.0 with the template's `.golangci.yml`, `go test -race`, the
 integration tests (`-tags integration`), and `govulncheck`. `TestTemplateCI` keeps it in step with the
 stack: the Go image, the golangci-lint release and its hash are read from `devcontainer/Containerfile`, and
