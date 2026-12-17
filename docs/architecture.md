@@ -64,6 +64,15 @@ proposal `2026-10-17-realm-leaf-naming`).
   (tests that need Postgres and the store: it asks both before the tests and again after a failed run, and a
   service that does not answer is the result's one failure, of the kind `service`, which Odin never gives to
   the implementer). Rung 6 is the graph's reviewers; rung 7 is the grader's.
+- `devcontainer/checks/accept-api.sh`: the acceptance check, which is no rung of the ladder (change
+  2026-12-17-go-only-accept). A pointer move runs it on the acceptance stack (the same image, under the acceptance name),
+  in the snapshot of the project: it builds each listed leaf that holds an `openapi.yaml`, starts it with the names of
+  the runtime on `YGG_API_PORT` and has `ygg-probe` (built from `devcontainer/checks/lib/probe`) call every operation of
+  the contract on that port. An operation that gets an answer the contract does not declare, or the answer of a path
+  with no route, is one failure; `YGG_OPERATIONS` limits the calls to the built operations. It asks Postgres and the
+  store first (a service that does not answer is the one failure, of the kind `service`) and fails closed: no leaf, no
+  operation or an API that does not answer is a failure. It is the acceptance check a project with no web leaf has;
+  with one, `midgard-react`'s runs after it and calls the same operations through the web server.
 - A binding contract (change 2026-12-12-binding-contract-and-scenarios): in a run whose graph writes the API's whole
   contract before any code, Odin gives every check `YGG_CONTRACT_SHA256`, the contract's SHA-256 as 64 lowercase hex
   digits, and `YGG_OPERATIONS`, the operations built so far (the done tasks' and the current task's) by

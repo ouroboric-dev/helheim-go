@@ -5,7 +5,7 @@
 # (deps) and the two-tenant authorisation harness (authz) beside the security rung; the
 # reviewers (rung 6) are the graph's, and rung 7 is the grader's.
 name: helheim-go
-version: 0.2.0
+version: 0.3.0
 checks:
   static: [/opt/ygg/checks/go-static.sh]
   unit: [/opt/ygg/checks/go-unit.sh]
@@ -15,6 +15,9 @@ checks:
   security: [/opt/ygg/checks/go-security.sh]
   authz: [/opt/ygg/checks/go-authz.sh]
   integration: [/opt/ygg/checks/go-integration.sh]
+  # Not a rung of leaf.checks: a pointer move runs it on the acceptance stack, in the snapshot of the project, where it
+  # starts each API leaf and calls every operation of its contract (change 2026-12-17-go-only-accept).
+  accept: [/opt/ygg/checks/accept-api.sh]
 leaf:
   description: A Go HTTP API that owns its OpenAPI contract
   template: templates/api
@@ -56,3 +59,6 @@ settings:
 sandbox:
   build: devcontainer
   egress: [proxy.golang.org, sum.golang.org, vuln.go.dev, api.osv.dev]
+  # The same image: accept runs the API from the project's snapshot, with the services of its leaves.
+  acceptance:
+    build: devcontainer
