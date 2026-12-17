@@ -36,6 +36,13 @@ RUN cd /tmp/ygg-authz && GOFLAGS=-mod=readonly GOTOOLCHAIN=local go build -o /us
  && cd / && rm -rf /tmp/ygg-authz && go clean -cache -modcache \
  && rm -rf /go/pkg
 
+# ygg-probe is the caller of accept-api.sh, the acceptance check: it reads openapi.yaml and calls every operation on the
+# API's own port. Built the same way as ygg-authz, into a root-owned path.
+COPY checks/lib/probe/ /tmp/ygg-probe/
+RUN cd /tmp/ygg-probe && GOFLAGS=-mod=readonly GOTOOLCHAIN=local go build -o /usr/local/bin/ygg-probe . \
+ && cd / && rm -rf /tmp/ygg-probe && go clean -cache -modcache \
+ && rm -rf /go/pkg
+
 # ygg-deps is the dependency policy checker of go-deps.sh (standard library only). It is built here, into a root-owned
 # path, so the rung does not run a program from a cache the agent can write (`go run` would).
 COPY checks/lib/godeps.go /tmp/ygg-deps/godeps.go
