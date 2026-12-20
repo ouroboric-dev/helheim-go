@@ -134,13 +134,17 @@ func hostless(ref string) string {
 	if i := strings.Index(ref, "library/"); i >= 0 {
 		return ref[i:]
 	}
+	if i := strings.Index(ref, "mirror/"); i >= 0 {
+		return "library/" + ref[i+len("mirror/"):]
+	}
 	return ref
 }
 
 func TestEveryGolangImageIsTheOnePinnedFixedRelease(t *testing.T) {
-	// The host is not part of the pin: Docker Hub and the AWS public registry (OU-WI-05) serve the same image at the
-	// same digest, and a CI job's image comes from the second. The test compares the release and the digest.
-	ref := regexp.MustCompile(`(?:docker\.io|public\.ecr\.aws/docker)/library/golang:[^\s",]+`)
+	// The host is not part of the pin: Docker Hub, the AWS public registry and the organisation's mirror on ghcr.io
+	// (OU-WI-05) serve the same image at the same digest. This repo's own CI job runs the mirror copy; a product's
+	// template CI keeps the AWS one. The test compares the release and the digest.
+	ref := regexp.MustCompile(`(?:docker\.io|public\.ecr\.aws/docker)/library/golang:[^\s",]+|ghcr\.io/ouroboric-dev/mirror/golang:[^\s",]+`)
 	files := []string{
 		filepath.Join("devcontainer", "Containerfile"),
 		filepath.Join(".github", "workflows", "ci.yml"),
